@@ -110,17 +110,25 @@
 
 ### 从 GitHub 安装（推荐）
 
-设置 → 插件 → 添加插件，填入：
+设置 → 插件 → 添加插件，填入固定版本（推荐，已验证 `0.4.1`）：
 
 ```text
-github:hys2015/dsh-review-todo
+github:hys2015/dsh-review-todo#v0.4.1
 ```
 
 或在终端执行：
 
 ```sh
-dsh plugin --profile desktop add github:hys2015/dsh-review-todo
+dsh plugin --profile desktop add github:hys2015/dsh-review-todo#v0.4.1
 ```
+
+不加 `#v0.4.1` 则跟随 `main` 最新提交：
+
+```text
+github:hys2015/dsh-review-todo
+```
+
+发行说明与历史版本见 [Releases](https://github.com/hys2015/dsh-review-todo/releases)。
 
 Web 版把 `--profile desktop` 换成 `--profile web`。
 
