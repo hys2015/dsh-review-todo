@@ -236,3 +236,31 @@ test('sortItems orders open, then sent, then done, oldest first inside each', ()
   ]
   assert.deepEqual(store.sortItems(items).map((i) => i.id), ['o1', 'o2', 's1', 'd1'])
 })
+
+test('buildSummaryPrompt lists archived items and asks for a summary', () => {
+  const items = [
+    { question: '为什么加锁？', quote: '因为并发写', note: '改成队列', status: 'done', archivedAt: 10 },
+    { question: '', quote: '', note: '', status: 'done', archivedAt: 11 },
+  ]
+  const prompt = store.buildSummaryPrompt(items)
+  assert.match(prompt, /已经完成了下面 2 条事项/)
+  assert.match(prompt, /1\. 我的提问：为什么加锁？/)
+  assert.match(prompt, /回答引用：因为并发写/)
+  assert.match(prompt, /要改的：改成队列/)
+  assert.match(prompt, /2\. 我的提问：（未记录）/)
+  assert.match(prompt, /要改的：（未备注）/)
+  assert.match(prompt, /只做汇总，不需要修改代码/)
+  assert.doesNotMatch(prompt, /请一起处理/)
+
+  const noQuestion = store.buildSummaryPrompt(items, 'zh', false)
+  assert.doesNotMatch(noQuestion, /我的提问/)
+  assert.match(noQuestion, /1\. 回答引用：因为并发写/)
+  assert.match(noQuestion, /2\. 回答引用：（无）/)
+
+  const en = store.buildSummaryPrompt(items, 'en-US', false)
+  assert.match(en, /I finished the 2 review items/)
+  assert.doesNotMatch(en, /My question/)
+  assert.match(en, /Quoted answer: 因为并发写/)
+  assert.match(en, /\(no note\)/)
+  assert.match(en, /do not change code/)
+})

@@ -502,6 +502,47 @@ async function handleRequest(ctx, req, res, mutate) {
       return
     }
 
+    if (method === 'summarize') {
+      const sessionId = typeof payload.sessionId === 'string' ? payload.sessionId.trim() : ''
+      const ids = Array.isArray(payload.ids) ? payload.ids.filter((id) => typeof id === 'string') : []
+      if (sessionId === '' || ids.length === 0) {
+        writeJson(res, 400, { ok: false, error: { code: 'bad-summarize', message: 'sessionId and ids are required' } })
+        return
+      }
+      const agents = serviceOf(ctx, 'agents')
+      const agent = agents !== null && typeof agents.get === 'function' ? agents.get(sessionId) : undefined
+      if (agent === undefined || agent === null || typeof agent.followup !== 'function') {
+        writeJson(res, 409, { ok: false, error: { code: 'session-not-live', message: '当前会话不在运行中，请先打开该会话再发送' } })
+        return
+      }
+      const result = await mutate(async () => {
+        const current = await readItems()
+        // Only archived records can be summarized; their status stays done/archived.
+        const chosen = current.filter((item) => ids.includes(item.id) && store.isArchived(item))
+        if (chosen.length === 0) return { empty: true }
+        const promptText = store.buildSummaryPrompt(
+          chosen,
+          typeof payload.locale === 'string' ? payload.locale : 'zh',
+          payload.includeQuestion !== false,
+        )
+        try {
+          agent.followup(userMessage(promptText))
+        } catch (error) {
+          throw Object.assign(
+            new Error('当前会话不在运行中，请先打开该会话再发送'),
+            { status: 409, code: 'session-not-live', cause: error },
+          )
+        }
+        return { empty: false, count: chosen.length }
+      })
+      if (result.empty) {
+        writeJson(res, 400, { ok: false, error: { code: 'no-items', message: '没有可汇总的已归档事项' } })
+        return
+      }
+      writeJson(res, 200, { ok: true, count: result.count })
+      return
+    }
+
     writeJson(res, 404, { ok: false, error: { code: 'not-found', message: 'unknown API method' } })
   } catch (error) {
     const status = typeof error?.status === 'number' ? error.status : 500

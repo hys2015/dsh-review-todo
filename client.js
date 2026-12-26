@@ -197,6 +197,13 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /** Archived records are selectable only in the archive view; open ones are selectable as before. */
+    function canSelectItem(item, allowArchived) {
+      if (item === null || typeof item !== 'object') return false
+      if (isArchivedItem(item)) return allowArchived === true
+      return item.status === 'open'
+    }
+
     function sortForDisplay(items) {
       return (Array.isArray(items) ? items : []).slice().sort((a, b) => {
         const archivedDelta = (isArchivedItem(a) ? 1 : 0) - (isArchivedItem(b) ? 1 : 0)
@@ -586,19 +593,24 @@ window.__ModuleLoader__.load({
       group,
       activeItemId,
       selected,
+      selectedArchived,
+      allowArchivedSelection,
       archiving,
       leaving,
       onActivateItem,
       onToggle,
+      onToggleArchivedGroup,
       onStatus,
       onNote,
       onRemove,
     }) {
       const count = group.items.length
-      const selectedCount = group.items.filter((item) => selected.has(item.id) && item.status === 'open').length
+      const selectedCount = group.items.filter((item) => selected.has(item.id) || selectedArchived.has(item.id)).length
       const meta = groupMeta(group.items)
       const archived = groupIsArchived(group)
       const archivedAt = archived ? group.items.find(isArchivedItem)?.archivedAt : null
+      const archivedItems = group.items.filter(isArchivedItem)
+      const allGroupSelected = archivedItems.length > 0 && archivedItems.every((item) => selectedArchived.has(item.id))
       const className = 'drt-group'
         + (archived ? ' drt-group-archived' : '')
         + (archiving ? ' drt-group-archiving' : '')
@@ -606,6 +618,17 @@ window.__ModuleLoader__.load({
       return h('section', { className }, [
         h('header', { key: 'head', className: 'drt-group-head' }, [
           h('div', { key: 'label', className: 'drt-block-label' }, [
+            allowArchivedSelection && archivedItems.length > 0
+              ? h('input', {
+                  key: 'group-check',
+                  type: 'checkbox',
+                  className: 'drt-check drt-group-check',
+                  checked: allGroupSelected,
+                  'aria-label': allGroupSelected ? '取消选择本组归档' : '选择本组全部归档',
+                  title: allGroupSelected ? '取消选择本组归档' : `选择本组全部 ${archivedItems.length} 条归档`,
+                  onChange: () => onToggleArchivedGroup(archivedItems),
+                })
+              : null,
             h(IconChat, { key: 'icon', size: 12 }),
             h('span', { key: 'text' }, '我的提问'),
             h('span', { key: 'spacer', className: 'drt-spacer' }),
@@ -639,8 +662,8 @@ window.__ModuleLoader__.load({
             key: item.id,
             item,
             active: item.id === activeItemId,
-            selectable: item.status === 'open',
-            selected: selected.has(item.id),
+            selectable: canSelectItem(item, allowArchivedSelection),
+            selected: selected.has(item.id) || selectedArchived.has(item.id),
             onActivate: onActivateItem,
             onToggle,
             onStatus,
@@ -690,6 +713,7 @@ window.__ModuleLoader__.load({
 
       const quote = typeof item.quote === 'string' ? item.quote : ''
       const noteText = typeof item.note === 'string' ? item.note : ''
+      const archivedRow = isArchivedItem(item)
       const long = quote.length > 360
       const shownQuote = long && !expanded ? quote.slice(0, 360) + '…' : quote
       const snippet = (quote !== '' ? quote : '（无引用）').replace(/\s+/g, ' ').trim()
@@ -732,8 +756,8 @@ window.__ModuleLoader__.load({
                 type: 'checkbox',
                 className: 'drt-check',
                 checked: selected === true,
-                'aria-label': '选中后一起发送',
-                title: '选中后一起发送',
+                'aria-label': archivedRow ? '选中后汇总' : '选中后一起发送',
+                title: archivedRow ? '选中后汇总' : '选中后一起发送',
                 onClick: stop,
                 onChange: () => onToggle(item.id),
               })
@@ -853,6 +877,7 @@ window.__ModuleLoader__.load({
       const [status, setStatus] = useState('all')
       const [onlyWorkspace, setOnlyWorkspace] = useState(false)
       const [selected, setSelected] = useState(() => new Set())
+      const [selectedArchived, setSelectedArchived] = useState(() => new Set())
       const [sending, setSending] = useState(false)
       // Browse by default: null means every record is a single read-only line.
       const [activeItemId, setActiveItemId] = useState(null)
@@ -944,6 +969,27 @@ window.__ModuleLoader__.load({
         })
       }, [items])
 
+      // Archived selection only lives in the archive tab and drops records that
+      // are no longer archived (e.g. reopened elsewhere).
+      useEffect(() => {
+        setSelectedArchived((previous) => {
+          if (previous.size === 0) return previous
+          const archivedIds = new Set(items.filter(isArchivedItem).map((i) => i.id))
+          const next = new Set()
+          let changed = false
+          for (const id of previous) {
+            if (archivedIds.has(id)) next.add(id)
+            else changed = true
+          }
+          return changed ? next : previous
+        })
+      }, [items])
+
+      useEffect(() => {
+        if (status === 'archived') return
+        setSelectedArchived((previous) => (previous.size === 0 ? previous : new Set()))
+      }, [status])
+
       // Scope first (workspace + search), then status: segment counts describe the scope.
       const scoped = useMemo(
         () => filterItems(items, {
@@ -997,21 +1043,54 @@ window.__ModuleLoader__.load({
         () => items.filter((i) => selected.has(i.id) && i.status === 'open'),
         [items, selected],
       )
+      const archivedSelected = useMemo(
+        () => items.filter((i) => selectedArchived.has(i.id) && isArchivedItem(i)),
+        [items, selectedArchived],
+      )
       const activeOpen = useMemo(() => {
         if (activeGroup === null) return []
         return activeGroup.items.filter((item) => item.status === 'open')
       }, [activeGroup])
+      const activeArchived = useMemo(() => {
+        if (activeGroup === null) return []
+        return activeGroup.items.filter(isArchivedItem)
+      }, [activeGroup])
       const allActiveSelected = activeOpen.length > 0 && activeOpen.every((i) => selected.has(i.id))
+      const allActiveArchivedSelected = activeArchived.length > 0 && activeArchived.every((i) => selectedArchived.has(i.id))
 
       const toggleActiveItem = useCallback((id) => {
         setActiveItemId((previous) => (previous === id ? null : id))
       }, [])
 
       const toggleSelect = (id) => {
+        const target = items.find((entry) => entry.id === id)
+        if (isArchivedItem(target)) {
+          setSelectedArchived((previous) => {
+            const next = new Set(previous)
+            if (next.has(id)) next.delete(id)
+            else next.add(id)
+            return next
+          })
+          return
+        }
         setSelected((previous) => {
           const next = new Set(previous)
           if (next.has(id)) next.delete(id)
           else next.add(id)
+          return next
+        })
+      }
+
+      const toggleArchivedGroup = (groupItems) => {
+        const ids = (Array.isArray(groupItems) ? groupItems : []).filter(isArchivedItem).map((item) => item.id)
+        if (ids.length === 0) return
+        setSelectedArchived((previous) => {
+          const next = new Set(previous)
+          const all = ids.every((id) => next.has(id))
+          for (const id of ids) {
+            if (all) next.delete(id)
+            else next.add(id)
+          }
           return next
         })
       }
@@ -1023,6 +1102,17 @@ window.__ModuleLoader__.load({
       }
 
       const selectAllActive = () => {
+        if (status === 'archived') {
+          setSelectedArchived((previous) => {
+            const next = new Set(previous)
+            for (const item of activeArchived) {
+              if (allActiveArchivedSelected) next.delete(item.id)
+              else next.add(item.id)
+            }
+            return next
+          })
+          return
+        }
         setSelected((previous) => {
           const next = new Set(previous)
           for (const item of activeOpen) {
@@ -1033,7 +1123,10 @@ window.__ModuleLoader__.load({
         })
       }
 
-      const clearSelection = () => setSelected(new Set())
+      const clearSelection = () => {
+        setSelected(new Set())
+        setSelectedArchived(new Set())
+      }
 
       const resetFilters = () => {
         setStatus('all')
@@ -1078,6 +1171,26 @@ window.__ModuleLoader__.load({
           emitChanged()
         } catch (err) {
           showToast('发送失败：' + (err && err.message ? err.message : String(err)), 'error')
+        } finally {
+          setSending(false)
+        }
+      }
+
+      const summarizeBatch = async () => {
+        const ids = archivedSelected.map((i) => i.id)
+        if (ids.length === 0 || sending) return
+        if (sessionId === '') {
+          showToast('请先打开一个会话', 'error')
+          return
+        }
+        setSending(true)
+        try {
+          const data = await api('summarize', { sessionId, ids, includeQuestion })
+          setSelectedArchived(new Set())
+          showToast(`已发出 ${data.count} 条归档记录，让当前会话汇总`)
+          emitChanged()
+        } catch (err) {
+          showToast('汇总失败：' + (err && err.message ? err.message : String(err)), 'error')
         } finally {
           setSending(false)
         }
@@ -1220,8 +1333,11 @@ window.__ModuleLoader__.load({
           leaving: entry.leaving,
           activeItemId,
           selected,
+          selectedArchived,
+          allowArchivedSelection: status === 'archived',
           onActivateItem: toggleActiveItem,
           onToggle: toggleSelect,
+          onToggleArchivedGroup: toggleArchivedGroup,
           onStatus: updateStatus,
           onNote: saveNote,
           onRemove: remove,
@@ -1229,22 +1345,33 @@ window.__ModuleLoader__.load({
       }
 
       // ---- 底部操作栏
-      const bottom = h('footer', { key: 'bottom', className: 'drt-bottom' }, [
-        h('div', { key: 'info', className: 'drt-bottom-info' }, [
-          h('span', { key: 'text' }, openSelected.length > 0
+      const archivedMode = status === 'archived'
+      const hasSelection = selected.size > 0 || selectedArchived.size > 0
+      const activeAllChecked = archivedMode ? allActiveArchivedSelected : allActiveSelected
+      const hasActiveSelectable = archivedMode ? activeArchived.length > 0 : activeOpen.length > 0
+      const infoText = archivedMode
+        ? (archivedSelected.length > 0
+            ? `已选 ${archivedSelected.length} 条归档`
+            : (sessionId === '' ? '打开一个会话后可汇总' : '勾选已归档记录后汇总'))
+        : (openSelected.length > 0
             ? `已选 ${openSelected.length} 项待处理`
             : (sessionId === '' ? '打开一个会话后可发送'
               : (activeKey === null ? '点击某条记录展开操作'
-                : (activeOpen.length === 0 ? '本组没有待处理项' : '勾选待处理项后一起发送')))),
-          activeOpen.length > 0
+                : (activeOpen.length === 0 ? '本组没有待处理项' : '勾选待处理项后一起发送'))))
+      const bottom = h('footer', { key: 'bottom', className: 'drt-bottom' }, [
+        h('div', { key: 'info', className: 'drt-bottom-info' }, [
+          h('span', { key: 'text' }, infoText),
+          hasActiveSelectable
             ? h('button', {
                 key: 'all',
                 type: 'button',
                 className: 'drt-inline-link',
                 onClick: selectAllActive,
-              }, allActiveSelected ? '取消本组全选' : `全选本组待处理（${activeOpen.length}）`)
+              }, archivedMode
+                ? (allActiveArchivedSelected ? '取消本组全选' : `全选本组归档（${activeArchived.length}）`)
+                : (allActiveSelected ? '取消本组全选' : `全选本组待处理（${activeOpen.length}）`))
             : null,
-          selected.size > 0 && !allActiveSelected
+          hasSelection && !activeAllChecked
             ? h('button', { key: 'clear', type: 'button', className: 'drt-inline-link', onClick: clearSelection }, '清空选择')
             : null,
         ]),
@@ -1253,8 +1380,8 @@ window.__ModuleLoader__.load({
             key: 'include-question',
             className: 'drt-option' + (includeQuestion ? ' drt-option-on' : ''),
             title: includeQuestion
-              ? '发送时会带上每条记录的原始提问；取消勾选则只发回答引用和要改的'
-              : '当前不发送原始提问，只发回答引用和要改的；勾选可带上原始提问',
+              ? (archivedMode ? '汇总时会带上每条记录的原始提问；取消勾选则只发回答引用和要改的' : '发送时会带上每条记录的原始提问；取消勾选则只发回答引用和要改的')
+              : (archivedMode ? '当前不汇总原始提问，只发回答引用和要改的；勾选可带上原始提问' : '当前不发送原始提问，只发回答引用和要改的；勾选可带上原始提问'),
           }, [
             h('input', {
               key: 'input',
@@ -1266,21 +1393,38 @@ window.__ModuleLoader__.load({
             }),
             h('span', { key: 'text', className: 'drt-option-text' }, '附带原始提问'),
           ]),
-          h('button', {
-            key: 'send',
-            type: 'button',
-            className: 'drt-btn drt-btn-primary',
-            disabled: sending || openSelected.length === 0 || sessionId === '',
-            onClick: () => {
-              void sendBatch()
-            },
-          }, [
-            h(IconSend, { key: 'icon', size: 14 }),
-            h('span', { key: 'label' }, sending ? '发送中…' : '发送到当前会话'),
-            openSelected.length > 0
-              ? h('span', { key: 'count', className: 'drt-btn-count' }, String(openSelected.length))
-              : null,
-          ]),
+          archivedMode
+            ? h('button', {
+                key: 'summarize',
+                type: 'button',
+                className: 'drt-btn drt-btn-primary',
+                title: '把选中的归档记录发到当前会话，让大模型汇总',
+                disabled: sending || archivedSelected.length === 0 || sessionId === '',
+                onClick: () => {
+                  void summarizeBatch()
+                },
+              }, [
+                h(IconSend, { key: 'icon', size: 14 }),
+                h('span', { key: 'label' }, sending ? '汇总中…' : '汇总到当前会话'),
+                archivedSelected.length > 0
+                  ? h('span', { key: 'count', className: 'drt-btn-count' }, String(archivedSelected.length))
+                  : null,
+              ])
+            : h('button', {
+                key: 'send',
+                type: 'button',
+                className: 'drt-btn drt-btn-primary',
+                disabled: sending || openSelected.length === 0 || sessionId === '',
+                onClick: () => {
+                  void sendBatch()
+                },
+              }, [
+                h(IconSend, { key: 'icon', size: 14 }),
+                h('span', { key: 'label' }, sending ? '发送中…' : '发送到当前会话'),
+                openSelected.length > 0
+                  ? h('span', { key: 'count', className: 'drt-btn-count' }, String(openSelected.length))
+                  : null,
+              ]),
         ]),
       ])
 
@@ -2135,6 +2279,7 @@ window.__ModuleLoader__.load({
         countByStatus,
         isArchivedItem,
         groupIsArchived,
+        canSelectItem,
         formatDateTime,
         workspaceLabel,
         groupMeta,

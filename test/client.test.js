@@ -318,3 +318,15 @@ test('archived helpers and status-tab visibility', () => {
   assert.ok(SEGMENTS.some(([key, label]) => key === 'archived' && label === '归档'))
   assert.deepEqual(sortForDisplay(items).map((i) => i.id), ['open', 'done', 'arch'])
 })
+
+test('canSelectItem allows open records everywhere and archived records only in archive view', () => {
+  const { module } = loadClient()
+  const { canSelectItem } = module.__test__
+  assert.equal(canSelectItem(makeItem({ status: 'open' }), false), true)
+  assert.equal(canSelectItem(makeItem({ status: 'sent' }), false), false)
+  assert.equal(canSelectItem(makeItem({ status: 'done' }), false), false)
+  assert.equal(canSelectItem(makeItem({ status: 'done', archivedAt: 10 }), false), false)
+  assert.equal(canSelectItem(makeItem({ status: 'done', archivedAt: 10 }), true), true)
+  assert.equal(canSelectItem(makeItem({ status: 'open' }), true), true)
+  assert.equal(canSelectItem(null, true), false)
+})

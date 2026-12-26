@@ -1,7 +1,7 @@
 {
   "name": "dsh-review-todo",
-  "version": "0.4.1",
-  "description": "复核待办本：划选回答，收藏「我的提问 + 回答引用 + 工作区」，攒一波后一次性发给当前会话的 agent，改完可勾选完成、自动归档。",
+  "version": "0.5.0",
+  "description": "复核待办本：划选回答，收藏「我的提问 + 回答引用 + 工作区」，攒一波后一次性发给当前会话的 agent，改完可勾选完成、自动归档，并支持汇总已归档记录。",
   "license": "MIT",
   "repository": {
     "type": "git",

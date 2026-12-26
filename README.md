@@ -6,7 +6,7 @@
 **复核待办本**把你划选过的回答、当时的提问、要改的地方收进右侧待办本；攒够一批后勾选发送，
 让当前会话的 agent 一次改完；全部改完后自动归档。
 
-![version](https://img.shields.io/badge/version-0.4.1-4D6BFE?style=flat-square)
+![version](https://img.shields.io/badge/version-0.5.0-4D6BFE?style=flat-square)
 ![license](https://img.shields.io/badge/license-MIT-green?style=flat-square)
 ![DSH](https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.2-4D6BFE?style=flat-square)
 ![platform](https://img.shields.io/badge/platform-DSH%20%2F%20DS%20Bot-4D6BFE?style=flat-square)
@@ -22,6 +22,7 @@
 - 🔗 **上下文不丢**：每条待办自动带上「我的提问 + 回答引用 + 工作区 + 会话」，过多久都能对上号。
 - 📦 **攒一波，一次交办**：勾选待处理项，合并成一条带编号的结构化消息发给当前会话的 agent。
 - 🗂️ **越用越清爽**：同一提问下的任务全部完成后自动归档；归档有动画和独立页签，不占待处理列表。
+- 📝 **做完的事能复盘**：在「归档」页签勾选几条已归档记录，一键发到当前会话，让大模型帮你汇总。
 - 🔒 **数据只在本机**：落在 `~/.dsh/storages/dsh-review-todo/items.json`，不发网络请求、不调用模型、无遥测。
 
 **适合这样的你**：用 coding agent 写代码、再自己逐段复核的开发者；一次复核会攒下好几个小问题、不想来回等回复的团队；在使用 DeepSeek Harness / DS Bot（桌面或 Web）的人。
@@ -31,6 +32,11 @@
 | 点击记录，展开操作 | 只看已归档记录 |
 | :---: | :---: |
 | <img src="docs/screenshots/panel-expanded.png" alt="点击记录展开回答引用、要改的备注和操作" width="390"> | <img src="docs/screenshots/panel-archive.png" alt="归档页签只显示已归档的提问分组" width="390"> |
+
+<p align="center">
+  <img src="docs/screenshots/panel-archive-summary.png" alt="在归档页签勾选记录并汇总到当前会话" width="460">
+</p>
+<p align="center"><sub>「归档」页签：勾选单条或整组归档记录，点「汇总到当前会话」让大模型汇总</sub></p>
 
 <details>
 <summary>浅色主题</summary>
@@ -69,6 +75,13 @@
 - 归档分组在「全部」页签里排在末尾并带「已归档」徽标，也可以点独立的「**归档**」页签只看归档记录；待处理 / 已发送 / 已完成页签不显示归档记录；
 - 重新打开其中一条，或给这个提问再记一条新记录，整组会自动取消归档；
 - 归档后记录行变淡，展开仍可查看引用与备注。
+
+### 复盘：汇总已归档内容
+
+- 在「**归档**」页签里勾选要回顾的记录：展开单条可勾选，组头左侧的复选框可整组全选，底部也有「全选本组归档」；
+- 点底部「**汇总到当前会话**」，插件把选中的归档记录（我的提问、回答引用、要改的）合并成一条消息发给当前会话，让大模型汇总；
+- 汇总只读取归档记录，不会改动它们的归档状态，也不会重新发成待处理；
+- 同样可以取消「附带原始提问」；发送完成后清空归档选择，归档记录照常保留。
 
 ### 两种界面都能用
 
@@ -110,19 +123,19 @@
 
 ### 从 GitHub 安装（推荐）
 
-设置 → 插件 → 添加插件，填入固定版本（推荐，已验证 `0.4.1`）：
+设置 → 插件 → 添加插件，填入固定版本（推荐，已验证 `0.5.0`）：
 
 ```text
-github:hys2015/dsh-review-todo#v0.4.1
+github:hys2015/dsh-review-todo#v0.5.0
 ```
 
 或在终端执行：
 
 ```sh
-dsh plugin --profile desktop add github:hys2015/dsh-review-todo#v0.4.1
+dsh plugin --profile desktop add github:hys2015/dsh-review-todo#v0.5.0
 ```
 
-不加 `#v0.4.1` 则跟随 `main` 最新提交：
+不加 `#v0.5.0` 则跟随 `main` 最新提交：
 
 ```text
 github:hys2015/dsh-review-todo
@@ -167,6 +180,9 @@ DS Bot 界面里的右侧面板和「+」菜单由 DS Bot 自己实现，菜单�
 **归档后去哪找？怎么取消归档？**
 点筛选里的「归档」页签；展开记录后点「重新打开」，整组会自动取消归档。给同一个提问再记一条新记录也会自动取消归档。
 
+**怎么让大模型汇总已归档内容？**
+切到「归档」页签，勾选一条或多条记录（组头复选框可整组全选），点底部「汇总到当前会话」。插件会把所选记录发成一条消息，让当前会话的大模型汇总，归档状态保持不变。
+
 **数据存在哪？可以备份吗？**
 `~/.dsh/storages/dsh-review-todo/items.json`，复制这个文件即可备份。
 
@@ -188,17 +204,18 @@ npm test
 | 路径 | 内容 |
 |---|---|
 | `index.js` | 宿主半区：`/dsh-review-todo/*` 路由、反查提问与工作区、调用 `agent.followup()` |
-| `lib/store.js` | 纯数据层：归一化、去重、状态迁移、自动归档 / 取消归档、批量提示词、排序 |
+| `lib/store.js` | 纯数据层：归一化、去重、状态迁移、自动归档 / 取消归档、批量提示词、归档汇总提示词、排序 |
 | `client.js` | 客户端半区：右栏标签页、划词入口、DS Bot 浮标抽屉、面板界面与样式 |
-| `test/` | 36 项测试：存储规则、宿主路由全流程、客户端注册与纯函数 |
+| `test/` | 40 项测试：存储规则、宿主路由全流程、客户端注册与纯函数 |
 | `docs/screenshots/` | README 界面截图 |
 
-- `store.test.js`：归一化、去重、状态迁移、自动归档 / 取消归档、旧数据归档校正、批量提示词、排序；
-- `host.test.js`：假 Host / 假路由 / 假 agent 走通 `list → add（反查提问与工作区）→ update 备注 → send → done → remove`，以及省略原始提问和旧数据补归档；
-- `client.test.js`：假 ModuleLoader 加载 `client.js`，验证右栏标签页、划词按钮与 DS Bot 入口注册、筛选、排序、计数、归档展示。
+- `store.test.js`：归一化、去重、状态迁移、自动归档 / 取消归档、旧数据归档校正、批量提示词与归档汇总提示词、排序；
+- `host.test.js`：假 Host / 假路由 / 假 agent 走通 `list → add（反查提问与工作区）→ update 备注 → send → done → remove`，以及省略原始提问、旧数据补归档和 `summarize` 归档汇总；
+- `client.test.js`：假 ModuleLoader 加载 `client.js`，验证右栏标签页、划词按钮与 DS Bot 入口注册、筛选、排序、计数、归档展示与可选择规则。
 
 ## 版本记录
 
+- **0.5.0** 新增归档汇总：归档页签可勾选已归档记录（支持整组全选），一键发到当前会话让大模型汇总，不改变归档状态。
 - **0.4.1** 新增「归档」筛选页签，与全部 / 待处理 / 已发送 / 已完成并列；极窄面板隐藏页签计数。
 - **0.4.0** 自动归档：提问下全部任务完成后整组归档、归档动画、旧数据自动补归档。
 - **0.3.1** 发送按钮左侧新增「附带原始提问」选项，可省略原始提问。

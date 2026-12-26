@@ -177,6 +177,57 @@ test('unknown routes and empty adds are rejected', async () => {
   assert.equal(bad.status, 400)
 })
 
+test('summarize sends archived items to the live session without changing their status', async () => {
+  const handler = makeHost()
+  const added = await call(handler, 'add', { sessionId: 's1', quote: '因为两个线程会同时写这个 map' })
+  const id = added.body.item.id
+  const before = sentMessages.length
+
+  const early = await call(handler, 'summarize', { sessionId: 's1', ids: [id] })
+  assert.equal(early.status, 400)
+  assert.equal(early.body.error.code, 'no-items')
+  assert.equal(sentMessages.length, before)
+
+  await call(handler, 'update', { id, status: 'done' })
+  const result = await call(handler, 'summarize', { sessionId: 's1', ids: [id] })
+  assert.equal(result.status, 200)
+  assert.equal(result.body.count, 1)
+  assert.equal(sentMessages.length, before + 1)
+  const text = sentMessages[sentMessages.length - 1].content[0].text
+  assert.match(text, /已经完成了下面 1 条事项/)
+  assert.match(text, /我的提问：为什么这里要加锁？/)
+  assert.match(text, /回答引用：因为两个线程会同时写这个 map/)
+  assert.match(text, /只做汇总，不需要修改代码/)
+  assert.equal(sentMessages[sentMessages.length - 1].source.kind, 'user')
+
+  const after = await call(handler, 'list')
+  const item = after.body.items.find((entry) => entry.id === id)
+  assert.equal(item.status, 'done')
+  assert.equal(typeof item.archivedAt, 'number')
+
+  const withoutQuestion = await call(handler, 'summarize', {
+    sessionId: 's1',
+    ids: [id],
+    includeQuestion: false,
+  })
+  assert.equal(withoutQuestion.status, 200)
+  const noQ = sentMessages[sentMessages.length - 1].content[0].text
+  assert.doesNotMatch(noQ, /我的提问/)
+  assert.match(noQ, /回答引用：因为两个线程会同时写这个 map/)
+
+  await call(handler, 'remove', { id })
+})
+
+test('summarize refuses a session with no live agent', async () => {
+  const handler = makeHost()
+  const added = await call(handler, 'add', { sessionId: 's1', quote: '因为两个线程会同时写这个 map' })
+  await call(handler, 'update', { id: added.body.item.id, status: 'done' })
+  const result = await call(handler, 'summarize', { sessionId: 'not-live', ids: [added.body.item.id] })
+  assert.equal(result.status, 409)
+  assert.equal(result.body.error.code, 'session-not-live')
+  await call(handler, 'remove', { id: added.body.item.id })
+})
+
 test('list archives legacy all-done groups on read', async () => {
   const handler = makeHost()
   const file = join(home, 'storages', 'dsh-review-todo', 'items.json')
