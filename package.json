@@ -1,0 +1,62 @@
+{
+  "name": "dsh-review-todo",
+  "version": "0.4.1",
+  "description": "复核待办本：划选回答，收藏「我的提问 + 回答引用 + 工作区」，攒一波后一次性发给当前会话的 agent，改完可勾选完成、自动归档。",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hys2015/dsh-review-todo.git"
+  },
+  "homepage": "https://github.com/hys2015/dsh-review-todo#readme",
+  "bugs": {
+    "url": "https://github.com/hys2015/dsh-review-todo/issues"
+  },
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "docs",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "dsh": ">=0.3.0-rc.2 <0.4.0-0"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "dsh-bundle",
+    "ds-bot",
+    "deepseek-harness",
+    "dsh",
+    "review",
+    "todo",
+    "code-review",
+    "annotation",
+    "agent"
+  ],
+  "scripts": {
+    "test": "node --test test/store.test.js test/host.test.js test/client.test.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    }
+  }
+}
