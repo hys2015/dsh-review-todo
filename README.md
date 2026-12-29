@@ -6,7 +6,7 @@
 <p>划词采集 · 提问分组 · 批量交办 · 自动归档 · 归档汇总 · DSH &amp; DS Bot 双界面原生适配</p>
 
 <p>
-  <a href="https://github.com/hys2015/dsh-review-todo/releases/tag/v0.5.0"><img alt="version" src="https://img.shields.io/badge/version-0.5.0-4D6BFE?style=flat-square"></a>
+  <a href="https://github.com/hys2015/dsh-review-todo/releases/tag/v0.5.1"><img alt="version" src="https://img.shields.io/badge/version-0.5.1-4D6BFE?style=flat-square"></a>
   <img alt="DSH compatibility" src="https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.2-4D6BFE?style=flat-square">
   <img alt="DSH and DS Bot dual UI" src="https://img.shields.io/badge/UI-DSH%20%2B%20DS%20Bot%20%E5%8F%8C%E5%85%BC%E5%AE%B9-4D6BFE?style=flat-square">
   <img alt="zero token injection" src="https://img.shields.io/badge/Token%20%E6%B3%A8%E5%85%A5-0%20%E5%BC%80%E9%94%80-2ea043?style=flat-square">
@@ -42,24 +42,24 @@
 
 ## 快速安装
 
-要求：DSH `>=0.3.0-rc.2 <0.4.0-0`（在 DSH `0.3.0-rc.4` 的原生界面与 DS Bot 界面实测验证）。纯 JS 零编译依赖，无需构建授权。
+要求：DSH `>=0.3.0-rc.2 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0`（在 DSH `0.3.0-rc.4` / `0.4.0-rc.1` 的原生界面与 DS Bot 界面实测验证）。纯 JS 零编译依赖，无需构建授权。
 
 **方式一：图形化安装（桌面应用 / Web 设置页，推荐）**
 
-打开 `设置 → 插件 → 添加插件`，填入固定版本（已验证 `0.5.0`）：
+打开 `设置 → 插件 → 添加插件`，填入固定版本（已验证 `0.5.1`）：
 
 ```text
-github:hys2015/dsh-review-todo#v0.5.0
+github:hys2015/dsh-review-todo#v0.5.1
 ```
 
 **方式二：命令行安装**
 
 ```sh
 # 桌面端（DeepSeek Harness Desktop / DS Bot 桌面版）
-dsh plugin --profile desktop add github:hys2015/dsh-review-todo#v0.5.0
+dsh plugin --profile desktop add github:hys2015/dsh-review-todo#v0.5.1
 
 # Web 端（dsh web）
-dsh plugin --profile web add github:hys2015/dsh-review-todo#v0.5.0
+dsh plugin --profile web add github:hys2015/dsh-review-todo#v0.5.1
 ```
 
 <details>
@@ -221,7 +221,7 @@ dsh plugin --profile desktop add "file:<本仓库路径>"
 
 | 项目 | 支持范围 / 说明 |
 | --- | --- |
-| DSH 版本 | `>=0.3.0-rc.2 <0.4.0-0`（在 `0.3.0-rc.4` 实测验证） |
+| DSH 版本 | `>=0.3.0-rc.2 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0`（在 `0.3.0-rc.4` / `0.4.0-rc.1` 实测验证） |
 | 运行端 | DeepSeek Harness Desktop（桌面端）、`dsh web`（Web 端） |
 | 界面模式 | DSH 原生界面 + DS Bot 界面（自动侦测切换） |
 | 安装形态 | 纯 JS Bundle，无 `postinstall` / 原生编译依赖 |
@@ -269,6 +269,7 @@ npm test
 
 ## 版本记录
 
+- **0.5.1** 适配 DSH 0.4.0-rc.1，并新增系列化插件图标 `icon.svg`。
 - **0.5.0** 新增归档汇总：归档页签可勾选已归档记录（支持整组全选），一键发到当前会话让大模型汇总，不改变归档状态。
 - **0.4.1** 新增「归档」筛选页签，与全部 / 待处理 / 已发送 / 已完成并列；极窄面板隐藏页签计数。
 - **0.4.0** 自动归档：提问下全部任务完成后整组归档、归档动画、旧数据自动补归档。
